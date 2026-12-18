@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Verifying Ohm’s Law and Measuring Specific Resistances</title>
+<meta name="claude:search" content="A 3D virtual physics lab in Kurdish (Sorani) for Ohm’s law and specific resistance. You wire constantan and brass wires on a board to a DC supply, ammeter and voltmeter, set the voltage, and record currents in the lab tables.">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1118;--pn:#131d29;--tx:#e6eef7;--mu:#8da2b8;--ac:#4dd4ac;--ln:#263648;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.7}
+main{max-width:900px;margin:auto;padding:10px}h1{font-size:1.15rem;direction:ltr;margin:6px 0 10px}h2{font-size:1.05rem;color:var(--ac);margin:0 0 6px}
+#view{position:relative;height:60vh;min-height:340px;border-radius:20px;overflow:hidden;border:1px solid var(--ln);background:radial-gradient(circle at 50% 30%,#3d6272,#0b171d 78%)}
+canvas.gl{display:block;touch-action:none}
+#msg{position:absolute;top:8px;left:8px;right:8px;background:#08151bcc;border-radius:12px;padding:6px 10px;font-size:.85rem;pointer-events:none}
+#tools{position:absolute;bottom:8px;left:8px;right:8px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+section{background:var(--pn);border:1px solid var(--ln);border-radius:18px;padding:12px;margin-top:10px}
+button{font:inherit;background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:999px;padding:5px 12px;cursor:pointer}
+button.p{background:var(--ac);color:var(--bg)}button:focus-visible,input:focus-visible{outline:2px solid var(--ac)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+table{width:100%;border-collapse:collapse;text-align:center;direction:ltr;margin-bottom:12px}td,th{border:1px solid var(--ln);padding:2px;font-size:.85rem}th{background:var(--ac);color:var(--bg)}
+td input{width:100%;min-width:0;font:inherit;text-align:center;background:transparent;color:inherit;border:0;padding:5px 0}
+.sc{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>Experiment 3: Verifying Ohm’s Law</h1>
+<div id="view"><div id="msg">دەست لە دوو جەمسەر بدە بۆ بەستنی وایەر. بۆ لابردن دەست لە وایەرەکە بدە، پاشان ×.</div>
+<div id="tools"><button id="zi" aria-label="نزیککردنەوە">+</button><button id="zo" aria-label="دوورخستنەوە">−</button><button data-f="0,0,0,.62,1">3D</button><button data-f="0,0,0,.05,1">سەرەوە</button><button data-f="-6,0,0,.3,.42">سەرەکانی چەپ</button><button data-f="6,0,0,.3,.42">سەرەکانی ڕاست</button></div></div>
+
+<section>
+<div class="row"><b>ڤۆڵتیەی سەرچاوە:</b><button id="um" aria-label="کەمکردن">−</button><output id="uo" dir="ltr"></output><button id="up" aria-label="زیادکردن">+</button></div>
+<input id="us" type="range" min="0" max="4" step="0.1" value="0" style="width:100%" aria-label="ڤۆڵتیە">
+<div class="row" id="live"></div>
+<div class="row"><select id="sw" style="font:inherit;background:var(--pn);color:inherit;border-radius:8px;padding:4px"></select><button id="au">بەستنی خۆکار</button><button id="rc" class="p">تۆمارکردنی I</button><button id="cl">لابردنی هەموو وایەرەکان</button></div>
+<b>وایەرە بەستراوەکان</b><div class="row" id="wl"></div>
+</section>
+
+<section><h2>خشتەی داتا</h2><div id="tb" class="sc"></div>
+<div class="row"><button id="rs">پاککردنەوەی خشتەکان</button></div></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
+const view=$('view'),R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.domElement.className='gl';view.prepend(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,200),V=(x,y,z)=>new THREE.Vector3(x,y,z);
+S.add(new THREE.HemisphereLight(0xffffff,0x444455,.85));const dl=new THREE.DirectionalLight(0xffffff,.6);dl.position.set(4,12,8);dl.castShadow=true;Object.assign(dl.shadow.camera,{left:-12,right:12,top:12,bottom:-12});dl.shadow.bias=-.001;S.add(dl);
+const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.4},o));
+function add(g,m,x,y,z){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;S.add(o);return o}
+const box=(w,h,d,c,x,y,z)=>add(new THREE.BoxGeometry(w,h,d),mat(c),x,y,z);
+function face(w,h,x,y,z,draw){const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*h/w);const t=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true}));m.position.set(x,y,z);S.add(m);m.set=v=>{const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);draw(g,c.width,c.height,v);t.needsUpdate=true};m.set(0);return m}
+function text(s,x,y,z,w){return face(w,w/6,x,y,z,(g,W,H)=>{g.font='bold 54px Vazirmatn,Tahoma';g.textAlign='center';g.textBaseline='middle';g.lineWidth=8;g.strokeStyle='#000';g.strokeText(s,W/2,H/2);g.fillStyle='#fff';g.fillText(s,W/2,H/2)})}
+
+box(19,.4,14,0x9b6b43,0,-.55,0);box(14,.35,6,0xe4e7e9,0,-.18,0);
+const W=[['c10','Constantan 1.0 mm',1,.7854,.49,0xc9ced3],['c07a','Constantan 0.7 mm (١)',1,.3848,.49,0xc9ced3],['c07b','Constantan 0.7 mm (٢)',1,.3848,.49,0xc9ced3],['c05','Constantan 0.5 mm',1,.1963,.49,0xc9ced3],['c035','Constantan 0.35 mm',1,.0962,.49,0xc9ced3],['br','Brass 0.5 mm',1,.1963,.07,0xd4a937]];
+const T={},RED=0xe03131,BLK=0x222222,BLUE=0x1c7ed6;
+function term(id,x,y,z,c,name){const o=add(new THREE.SphereGeometry(.24,16,12),mat(c),x,y,z);const r=new THREE.Mesh(new THREE.TorusGeometry(.27,.07,8,20),mat(0xd7dde1,{metalness:.8}));r.rotation.x=Math.PI/2;o.add(r);T[id]={o,p:o.position,name,c}}
+W.forEach((w,i)=>{const z=-2.25+i*.9,rad=[.085,.065,.065,.05,.035,.05][i];const c=add(new THREE.CylinderGeometry(rad,rad,12,10),mat(w[5],{metalness:.75,roughness:.3}),0,.4,z);c.rotation.z=Math.PI/2;
+for(const s of[-1,1])box(.5,.5,.5,0x2b3136,s*6,.15,z);
+term(w[0]+'L',-6,.65,z,i%2?BLK:RED,w[1]+' — چەپ');term(w[0]+'R',6,.65,z,i%2?BLK:RED,w[1]+' — ڕاست');
+const l=text(w[1],0,.62,z+.12,3.4);l.rotation.x=-Math.PI/2});
+
+box(4,2,1.6,0xdfe4e7,0,.65,-5);face(3.8,1.8,0,.65,-4.19,(g,w,h)=>{g.fillStyle='#cfd6da';g.fillRect(0,0,w,h);g.fillStyle='#0b7285';g.fillRect(0,0,w,55);g.fillStyle='#fff';g.font='bold 32px sans-serif';g.textAlign='center';g.fillText('DC POWER SUPPLY 0...12 V',w/2,40)});
+const sm=face(1.6,.55,-1,.8,-4.17,(g,w,h,v)=>{g.fillStyle='#07150f';g.fillRect(0,0,w,h);g.fillStyle='#69f0ae';g.font='bold 120px monospace';g.textAlign='center';g.fillText((+v).toFixed(1)+' V',w/2,h*.74)});
+const knob=add(new THREE.CylinderGeometry(.35,.38,.3,14),mat(0x15191c,{flatShading:true}),1.2,.8,-4.1);knob.rotation.x=Math.PI/2;
+term('sp',.4,.1,-3.95,RED,'سەرچاوە +');term('sn',-.4,.1,-3.95,BLUE,'سەرچاوە −');
+function meter(x,z,unit){box(3,2.5,.6,0xf2b705,x,.9,z);return face(2.7,2.2,x,.95,z+.32,(g,w,h,v)=>{const max=3*(unit==='V'&&v>3?10/3:1),cx=w/2,cy=270,A=a=>Math.PI*(1.22+.56*a);g.fillStyle='#f8f6ee';g.fillRect(10,10,w-20,270);g.strokeStyle=g.fillStyle='#222';g.lineWidth=3;g.textAlign='center';g.font='24px sans-serif';for(let i=0;i<=30;i++){const a=A(i/30),r=i%5?198:186;g.beginPath();g.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);g.lineTo(cx+Math.cos(a)*212,cy+Math.sin(a)*212);g.stroke();if(!(i%10))g.fillText(+(max*i/30).toFixed(1),cx+Math.cos(a)*165,cy+Math.sin(a)*165+8)}g.font='bold 40px sans-serif';g.fillText(unit+' DC',cx,190);const a=A(Math.max(0,Math.min(1,Math.abs(v)/max)));g.strokeStyle='#d6212a';g.lineWidth=6;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*205,cy+Math.sin(a)*205);g.stroke();g.fillStyle='#07150f';g.fillRect(100,295,w-200,h-305);g.fillStyle='#69f0ae';g.font='bold 76px monospace';g.fillText((+v).toFixed(2)+' '+unit,cx,h-30)})}
+const am=meter(7,-4.6,'A'),vm=meter(0,4.8,'V');
+term('ap',7.6,-.1,-4.1,RED,'ئەمیتەر +');term('an',6.4,-.1,-4.1,BLUE,'ئەمیتەر −');term('vp',.6,-.1,5.3,RED,'ڤۆڵتمیتەر +');term('vn',-.6,-.1,5.3,BLUE,'ڤۆڵتمیتەر −');
+text('ئەمیتەر',7,2.55,-4.6,2.6);text('ڤۆڵتمیتەر',0,2.55,4.8,2.8);text('سەرچاوە',0,2,-5,2.6);
+
+let wires=[],sel=null,pick=null,U=0,I=0,Uv=0,flow=[],data={rec:{},my:{}};
+try{data=JSON.parse(localStorage.getItem('ohmlab'))||data}catch(e){}
+const keep=()=>{try{localStorage.setItem('ohmlab',JSON.stringify(data))}catch(e){}};
+function addWire(x,y){if(x===y||wires.some(w=>(w.x===x&&w.y===y)||(w.x===y&&w.y===x)))return;const p=T[x].p,q=T[y].p,m=p.clone().add(q).multiplyScalar(.5);m.y=1.4+p.distanceTo(q)*.12;
+const curve=new THREE.QuadraticBezierCurve3(p.clone(),m,q.clone()),c=T[x].c===RED||T[y].c===RED?RED:BLUE;
+wires.push({x,y,curve,o:add(new THREE.TubeGeometry(curve,40,.08,8),mat(c),0,0,0)})}
+function cut(w){S.remove(w.o);w.o.geometry.dispose();wires.splice(wires.indexOf(w),1);if(pick===w)pick=null}
+function solve(){const P={};for(const k in T)P[k]=k;const f=k=>P[k]===k?k:(P[k]=f(P[k]));wires.forEach(w=>P[f(w.x)]=f(w.y));
+const ids=[...new Set(Object.keys(T).map(f))],n=ids.length,ix=k=>ids.indexOf(f(k));flow=[];I=Uv=0;
+if(f('sp')===f('sn'))return'short';
+const M=ids.map((_,i)=>{const r=Array(n+1).fill(0);r[i]=1e-9;return r});
+const res=(a,b,r)=>{const i=ix(a),j=ix(b),g=1/r;M[i][i]+=g;M[j][j]+=g;M[i][j]-=g;M[j][i]-=g};
+W.forEach(w=>res(w[0]+'L',w[0]+'R',w[4]*w[2]/w[3]));res('ap','an',.001);
+for(const[k,v]of[['sp',U],['sn',0]]){const i=ix(k);M[i]=Array(n+1).fill(0);M[i][i]=1;M[i][n]=v}
+for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];for(let r=0;r<n;r++)if(r!==c&&M[r][c]){const k=M[r][c]/M[c][c];for(let j=c;j<=n;j++)M[r][j]-=k*M[c][j]}}
+const v=k=>{const i=ix(k);return M[i][n]/M[i][i]};
+I=(v('ap')-v('an'))/.001;Uv=v('vp')-v('vn');
+W.forEach(w=>{if(Math.abs(v(w[0]+'L')-v(w[0]+'R'))>.01)flow.push(w[0])});
+if(Math.abs(I)<.005)I=0;if(Math.abs(Uv)<.005)Uv=0;return Math.abs(I)>3.05?'over':''}
+function update(){const st=solve();sm.set(U);am.set(I);vm.set(Uv);knob.rotation.y=-U*1.4;
+$('uo').textContent=U.toFixed(1)+' V';$('us').value=U;
+$('live').innerHTML=`<b dir="ltr">U = ${Uv.toFixed(2)} V</b> <b dir="ltr">I = ${I.toFixed(2)} A</b>`;
+if(st==='short')say('⚠ شۆرت سێرکیت! وایەری نێوان + و − لاببە.');else if(st==='over')say('⚠ تەزوو لە 3 A تێپەڕی! ڤۆڵتیەکە کەم بکەرەوە.');
+$('wl').replaceChildren(...wires.map(w=>{const b=document.createElement('button');b.textContent='× '+T[w.x].name+' ↔ '+T[w.y].name;b.onclick=()=>{cut(w);update()};return b}))}
+const setU=v=>{U=Math.round(Math.max(0,Math.min(4,v))*10)/10;update()};
+$('us').oninput=e=>setU(+e.target.value);$('um').onclick=()=>setU(U-.1);$('up').onclick=()=>setU(U+.1);
+
+const opts=[...W.filter(w=>!w[0].startsWith('c07')).map(w=>[w[0],w[1]]),['c07a','Constantan 0.7 mm, 1 m'],['two','Constantan 0.7 mm, 2 m']];
+$('sw').innerHTML=opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('');
+const clearW=()=>{[...wires].forEach(cut);if(sel)T[sel].o.scale.setScalar(1);sel=null};
+$('cl').onclick=()=>{clearW();update()};
+$('au').onclick=()=>{clearW();const k=$('sw').value,a=k==='two'?'c07aL':k+'L',b=k==='two'?'c07bL':k+'R';if(k==='two')addWire('c07aR','c07bR');
+[['sp','ap'],['an',a],[b,'sn'],['vp',a],['vn',b]].forEach(w=>addWire(...w));say('سوڕەکە بەسترا. ئێستا ڤۆڵتیە زیاد بکە.');update()};
+
+const range=(s,n)=>Array.from({length:n},(_,i)=>+(s*(i+1)).toFixed(1));
+const tables=[['خشتەی ١: l = 1 m، ئەستووری جیاواز',[['c10','d=1.0',.8,1,range(.2,6)],['c05','d=0.5',.2,1,range(.4,6)],['c035','d=0.35',.1,1,range(.8,5)]]],
+['خشتەی ٢: d = 0.7 mm، درێژی جیاواز',[['c07','l = 1 m',.385,1,range(.2,6)],['two','l = 2 m',.385,2,range(.4,6)]]],
+['خشتەی ٣: d = 0.5 mm، l = 1 m',[['br','Brass',.2,1,range(.1,5)],['c05','Constantan',.2,1,range(.4,5)]]]];
+$('tb').innerHTML=tables.map(([t,cols],ti)=>`<b>${t}</b><table><tr>${cols.map(c=>`<th colspan="2">${c[1]}</th>`).join('')}</tr><tr>${cols.map(()=>'<td>U/V</td><td>I/A</td>').join('')}</tr>${[0,1,2,3,4,5].filter(r=>cols.some(c=>c[4][r])).map(r=>`<tr>${cols.map(c=>c[4][r]?`<td>${c[4][r]}</td><td><input inputmode="decimal" data-k="${c[0]}_${c[4][r]}" aria-label="I, ${c[1]}, ${c[4][r]} V"></td>`:'<td></td><td></td>').join('')}</tr>`).join('')}<tr>${cols.map((c,i)=>`<td colspan="2" id="r${ti}_${i}"></td>`).join('')}</tr></table>`).join('');
+const num=v=>parseFloat(String(v||'').replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>c.charCodeAt(0)&15).replace(/[\u066b,]/,'.'));
+function fill(){document.querySelectorAll('[data-k]').forEach(i=>{const k=i.dataset.k;if(i!==document.activeElement)i.value=data.my[k]||'';i.placeholder=data.rec[k]||''});
+tables.forEach(([,cols],ti)=>cols.forEach((c,j)=>{let a=0,b=0;c[4].forEach(u=>{const k=c[0]+'_'+u,x=num(data.my[k]||data.rec[k]);if(x>0){a+=u*x;b+=x*x}});$(`r${ti}_${j}`).innerHTML=b?`R = ${(a/b).toFixed(2)} Ω<br>ρ = ${(a/b*c[2]/c[3]).toFixed(3)}`:'R = —'}))}
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;data.my[k]=e.target.value;keep();fill()});
+$('rc').onclick=()=>{const two=flow.join()==='c07a,c07b';let k=two?'two':flow.length===1?(flow[0].startsWith('c07')?'c07':flow[0]):null;
+const u=+Uv.toFixed(1);if(!k||I<=0||Uv<=0||Math.abs(Uv-U)>.05){say('سوڕەکە تەواو نییە: ئەمیتەر بە زنجیرە و ڤۆڵتمیتەر بە تەریب ببەستە، پاشان ڤۆڵتیە زیاد بکە.');return}
+if(!document.querySelector(`[data-k="${k}_${u}"]`)){say(`U = ${u} V لە خشتەی ئەم وایەرەدا نییە.`);return}
+data.rec[k+'_'+u]=(I*(1+(Math.random()-.5)*.02)).toFixed(2);keep();fill();say('تۆمار کرا ✓')};
+let arm=0;$('rs').onclick=()=>{if(Date.now()-arm<3000){data={rec:{},my:{}};keep();fill();$('rs').textContent='پاککردنەوەی خشتەکان'}else{arm=Date.now();$('rs').textContent='دڵنیایت؟ دووبارە دابگرە'}};
+
+let th=0,ph=.62,zm=1,part=1;const tg=V(0,0,0);
+function place(){const r=Math.max(17,23/cam.aspect)*part*zm;cam.position.set(tg.x+r*Math.sin(ph)*Math.sin(th),tg.y+r*Math.cos(ph),tg.z+r*Math.sin(ph)*Math.cos(th));cam.lookAt(tg)}
+function size(){R.setSize(view.clientWidth,view.clientHeight);cam.aspect=view.clientWidth/view.clientHeight;cam.updateProjectionMatrix();place()}
+addEventListener('resize',size);size();
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const a=b.dataset.f.split(',').map(Number);tg.set(a[0],a[1],a[2]);ph=a[3];part=a[4];th=0;zm=1;place()});
+const zoom=k=>{zm=Math.min(1.6,Math.max(.25,zm*k));place()};$('zi').onclick=()=>zoom(.85);$('zo').onclick=()=>zoom(1.18);
+const el=R.domElement,ptr=new Map();let moved=0,pd=0;
+const scr=v=>{const p=v.clone().project(cam);return[(p.x+1)/2*el.clientWidth,(1-p.y)/2*el.clientHeight]};
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=ptr.size===1?0:99;pd=0};
+el.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+if(ptr.size===2){const[a,b]=[...ptr.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)zoom(pd/n);pd=n}else if(moved>18){th-=dx*.008;ph=Math.min(1.4,Math.max(.05,ph-dy*.008));place()}};
+el.onpointercancel=e=>ptr.delete(e.pointerId);
+el.onpointerup=e=>{ptr.delete(e.pointerId);if(moved>18||ptr.size)return;const r=el.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,dist=v=>{const s=scr(v);return Math.hypot(s[0]-x,s[1]-y)};
+if(pick){pick.o.material.emissive.setHex(0);pick=null}
+let best=null,bd=24;for(const k in T){const q=dist(T[k].p);if(q<bd){bd=q;best=k}}
+if(best){if(!sel){sel=best;T[best].o.scale.setScalar(1.6);say(T[best].name+' — جەمسەری دووەم هەڵبژێرە')}else{T[sel].o.scale.setScalar(1);if(sel!==best){addWire(sel,best);say('وایەر بەسترا ✓')}sel=null;update()}return}
+bd=26;wires.forEach(w=>w.curve.getPoints(80).forEach(p=>{const q=dist(p);if(q<bd){bd=q;pick=w}}));
+if(pick){pick.o.material.emissive.setHex(0x997700);say('دەست لە × بدە بۆ لابردن')}};
+const xb=document.createElement('button');xb.textContent='×';xb.setAttribute('aria-label','لابردنی وایەر');xb.style.cssText='position:absolute;display:none;width:42px;height:42px;padding:0;transform:translate(-50%,-50%);background:#e03131;color:#fff;border:2px solid #fff;font-size:26px;line-height:1';view.append(xb);
+xb.onclick=()=>{if(pick){cut(pick);say('وایەر لابرا');update()}};
+update();fill();document.fonts&&document.fonts.ready.then(update);
+(function loop(){requestAnimationFrame(loop);if(pick){const s=scr(pick.curve.getPoint(.5));xb.style.left=s[0]+'px';xb.style.top=s[1]+'px';xb.style.display='block'}else xb.style.display='none';R.render(S,cam)})();
+</script>
+</body>
+</html>
